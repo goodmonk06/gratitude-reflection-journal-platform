@@ -1,0 +1,68 @@
+// Prisma schema for Gratitude & Reflection Journal Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Journal Entry - core content model
+model JournalEntry {
+  id               String              @id @default(cuid())
+  memberId         String              // User/member identifier
+  communityId      String              // Community/organization identifier
+  date             DateTime            @default(now())
+  entryType        EntryType           @default(GRATITUDE)
+  contentMarkdown  String              @db.Text
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  // Relations
+  reflectionSummary ReflectionSummary?
+
+  @@index([memberId])
+  @@index([communityId])
+  @@index([date])
+  @@index([entryType])
+  @@map("journal_entries")
+}
+
+// Prompt configuration for AI-generated prompts
+model JournalPromptConfig {
+  id          String    @id @default(cuid())
+  communityId String
+  entryType   EntryType
+  promptsJson String    @db.Text // JSON array of prompts
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([communityId, entryType])
+  @@index([communityId])
+  @@map("journal_prompt_configs")
+}
+
+// AI-generated reflection summary
+model ReflectionSummary {
+  id                  String       @id @default(cuid())
+  entryId             String       @unique
+  aiSummaryMarkdown   String       @db.Text
+  themesJson          String       @db.Text // JSON array of themes/tags
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  // Relations
+  entry               JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@map("reflection_summaries")
+}
+
+// Entry type enum
+enum EntryType {
+  GRATITUDE
+  REFLECTION
+  OTHER
+}
