@@ -9,6 +9,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ═══════════════════════════════════════════════════════════════
+// CORE ENTITIES
+// ═══════════════════════════════════════════════════════════════
+
 // Journal Entry - core content model
 model JournalEntry {
   id               String              @id @default(cuid())
@@ -17,16 +21,26 @@ model JournalEntry {
   date             DateTime            @default(now())
   entryType        EntryType           @default(GRATITUDE)
   contentMarkdown  String              @db.Text
+  templateId       String?             // Optional: created from template
+  moodScore        Int?                // 1-10 mood rating
+  isPrivate        Boolean             @default(true)
+  metadata         String?             @db.Text // JSON for extensibility
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 
   // Relations
+  template          JournalTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
   reflectionSummary ReflectionSummary?
+  tags              EntryTag[]
+  attachments       EntryAttachment[]
+  moodEntries       MoodEntry[]
 
   @@index([memberId])
   @@index([communityId])
   @@index([date])
   @@index([entryType])
+  @@index([templateId])
+  @@index([memberId, date])
   @@map("journal_entries")
 }
 
@@ -36,11 +50,13 @@ model JournalPromptConfig {
   communityId String
   entryType   EntryType
   promptsJson String    @db.Text // JSON array of prompts
+  isActive    Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   @@unique([communityId, entryType])
   @@index([communityId])
+  @@index([isActive])
   @@map("journal_prompt_configs")
 }
 
@@ -50,6 +66,8 @@ model ReflectionSummary {
   entryId             String       @unique
   aiSummaryMarkdown   String       @db.Text
   themesJson          String       @db.Text // JSON array of themes/tags
+  sentimentScore      Float?       // -1.0 to 1.0 sentiment
+  keywordsJson        String?      @db.Text // JSON array of extracted keywords
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
@@ -60,9 +78,243 @@ model ReflectionSummary {
   @@map("reflection_summaries")
 }
 
-// Entry type enum
+// ═══════════════════════════════════════════════════════════════
+// TEMPLATE SYSTEM
+// ═══════════════════════════════════════════════════════════════
+
+// Reusable journal templates
+model JournalTemplate {
+  id              String             @id @default(cuid())
+  name            String
+  description     String?
+  communityId     String             // Templates can be community-specific
+  creatorId       String             // Member who created it
+  entryType       EntryType
+  structure       String             @db.Text // JSON: sections, prompts, format
+  isPublic        Boolean            @default(false) // Shareable?
+  usageCount      Int                @default(0)
+  tags            String?            // Comma-separated for search
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  // Relations
+  entries         JournalEntry[]
+
+  @@index([communityId])
+  @@index([creatorId])
+  @@index([isPublic])
+  @@index([entryType])
+  @@map("journal_templates")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GOAL & STREAK TRACKING
+// ═══════════════════════════════════════════════════════════════
+
+// Personal journaling goals
+model JournalGoal {
+  id              String        @id @default(cuid())
+  memberId        String
+  communityId     String
+  title           String
+  description     String?
+  targetType      GoalTargetType
+  targetValue     Int           // e.g., 30 days, 100 entries
+  currentProgress Int           @default(0)
+  startDate       DateTime      @default(now())
+  endDate         DateTime?
+  status          GoalStatus    @default(ACTIVE)
+  metadata        String?       @db.Text // JSON for extensibility
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([memberId])
+  @@index([status])
+  @@index([memberId, status])
+  @@map("journal_goals")
+}
+
+// Streak tracking for consecutive days
+model JournalStreak {
+  id              String    @id @default(cuid())
+  memberId        String
+  communityId     String
+  currentStreak   Int       @default(0)
+  longestStreak   Int       @default(0)
+  lastEntryDate   DateTime?
+  streakStartDate DateTime?
+  totalEntries    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([memberId, communityId])
+  @@index([memberId])
+  @@map("journal_streaks")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MOOD & EMOTION TRACKING
+// ═══════════════════════════════════════════════════════════════
+
+// Detailed mood tracking
+model MoodEntry {
+  id              String      @id @default(cuid())
+  entryId         String
+  memberId        String
+  moodType        MoodType
+  intensity       Int         // 1-10 scale
+  emotionsJson    String?     @db.Text // JSON array of emotions
+  triggersJson    String?     @db.Text // JSON array of triggers
+  notes           String?
+  createdAt       DateTime    @default(now())
+
+  // Relations
+  entry           JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@index([memberId])
+  @@index([moodType])
+  @@index([memberId, createdAt])
+  @@map("mood_entries")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TAGS & CATEGORIZATION
+// ═══════════════════════════════════════════════════════════════
+
+// Tag for flexible categorization
+model Tag {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  communityId String
+  color       String?    // Hex color code
+  icon        String?    // Icon identifier
+  usageCount  Int        @default(0)
+  createdAt   DateTime   @default(now())
+
+  // Relations
+  entries     EntryTag[]
+
+  @@index([communityId])
+  @@index([slug])
+  @@map("tags")
+}
+
+// Many-to-many relation between entries and tags
+model EntryTag {
+  entryId   String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  // Relations
+  entry     JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  tag       Tag          @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, tagId])
+  @@index([entryId])
+  @@index([tagId])
+  @@map("entry_tags")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ATTACHMENTS & MEDIA
+// ═══════════════════════════════════════════════════════════════
+
+// Attachments for entries (images, audio, links)
+model EntryAttachment {
+  id          String         @id @default(cuid())
+  entryId     String
+  type        AttachmentType
+  url         String
+  filename    String?
+  mimeType    String?
+  size        Int?           // bytes
+  metadata    String?        @db.Text // JSON for extensibility
+  createdAt   DateTime       @default(now())
+
+  // Relations
+  entry       JournalEntry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@index([type])
+  @@map("entry_attachments")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INSIGHTS & ANALYTICS
+// ═══════════════════════════════════════════════════════════════
+
+// System-generated insights from journal patterns
+model JournalInsight {
+  id              String      @id @default(cuid())
+  memberId        String
+  communityId     String
+  insightType     InsightType
+  title           String
+  description     String      @db.Text
+  dataJson        String?     @db.Text // Supporting data
+  dateRange       String?     // e.g., "2025-11 to 2025-12"
+  importance      Int         @default(5) // 1-10 scale
+  isRead          Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+
+  @@index([memberId])
+  @@index([insightType])
+  @@index([isRead])
+  @@index([memberId, isRead])
+  @@map("journal_insights")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════════════════════
+
 enum EntryType {
   GRATITUDE
   REFLECTION
   OTHER
+  DAILY_LOG
+  GOAL_TRACKING
+  CREATIVE
+}
+
+enum GoalTargetType {
+  CONSECUTIVE_DAYS    // Streak-based
+  TOTAL_ENTRIES       // Count-based
+  ENTRIES_PER_WEEK    // Frequency-based
+  SPECIFIC_DATE       // Deadline-based
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+  PAUSED
+  ARCHIVED
+}
+
+enum MoodType {
+  VERY_POSITIVE
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+  VERY_NEGATIVE
+}
+
+enum AttachmentType {
+  IMAGE
+  AUDIO
+  VIDEO
+  LINK
+  DOCUMENT
+}
+
+enum InsightType {
+  STREAK_MILESTONE
+  MOOD_PATTERN
+  THEME_TREND
+  WRITING_FREQUENCY
+  GOAL_PROGRESS
+  PERSONALIZED_TIP
 }

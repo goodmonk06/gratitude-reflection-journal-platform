@@ -1,53 +1,86 @@
 # Gratitude & Reflection Journal Platform
 
-A full-stack TypeScript platform for daily gratitude and reflection journaling, enhanced with AI-powered insights and summaries.
+> **A comprehensive, AI-enhanced journaling system for personal growth, team retrospectives, and mindful reflection.**
 
-**メンバーが日々の感謝や学びを記録し、AIが振り返りをサポートするジャーナルプラットフォーム。**
+メンバーが日々の感謝や学びを記録し、AIが振り返りをサポートするジャーナルプラットフォーム。
 
-## Features
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.4-blue)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-5.14-2D3748)](https://www.prisma.io/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-- **Journal Entries**: Create daily gratitude, reflection, or general journal entries with markdown support
-- **AI-Powered Insights**: Generate AI summaries and extract themes from your entries using OpenAI
-- **Smart Prompts**: Get contextual writing prompts based on entry type to inspire reflection
-- **Calendar View**: Visualize your journaling journey in an interactive calendar
-- **Entry Management**: Full CRUD operations for managing your journal entries
-- **Privacy-Focused**: Data stored locally with optional AI processing
+## ✨ Features
 
-## Tech Stack
+### Core Journaling
+- **Multi-Type Entries**: Gratitude, reflection, daily logs, goal tracking, and creative entries
+- **Rich Markdown Editor**: Full markdown support for expressive writing
+- **Template System**: Create, share, and reuse structured journal templates
+- **Calendar View**: Visual timeline of your journaling practice
+- **Tag Organization**: Flexible tagging system for easy categorization
 
-- **Framework**: Next.js 14 with TypeScript
-- **Database**: PostgreSQL 16
-- **ORM**: Prisma
+### AI-Powered Intelligence
+- **Automatic Summaries**: AI-generated insights from your entries
+- **Theme Extraction**: Identify recurring patterns and themes
+- **Sentiment Analysis**: Track emotional trends over time
+- **Smart Prompts**: Contextual writing prompts tailored to entry type
+- **Personalized Insights**: Data-driven recommendations for growth
+
+### Goal & Habit Tracking
+- **Flexible Goals**: Consecutive days, total entries, frequency, or deadline-based
+- **Streak Tracking**: Monitor consecutive journaling days with milestone celebrations
+- **Progress Visualization**: Track progress toward multiple goals simultaneously
+- **Achievement System**: Celebrate milestones and completed challenges
+
+### Analytics & Insights
+- **Mood Trends**: Visualize emotional patterns over time
+- **Writing Analytics**: Track frequency, productivity, and engagement
+- **Theme Analysis**: Identify what matters most to you
+- **Personalized Recommendations**: AI-generated tips based on your data
+
+### Developer Experience
+- **Full REST API**: Complete programmatic access to all features
+- **CLI Tools**: Command-line interface for journal management
+- **Extensible Architecture**: Plugin system for custom integrations
+- **Event System**: React to domain events with custom handlers
+- **Adapter Pattern**: Swap LLM providers, notifications, and storage
+
+## 🏗️ Tech Stack
+
+- **Framework**: Next.js 14 with App Router & TypeScript
+- **Database**: PostgreSQL 16 with full ACID compliance
+- **ORM**: Prisma for type-safe database access
 - **UI**: Tailwind CSS, React Markdown, React Calendar
-- **AI**: OpenAI GPT-4o-mini
-- **Testing**: Vitest
-- **Containerization**: Docker Compose
+- **AI**: OpenAI GPT-4o-mini (swappable via adapters)
+- **Testing**: Vitest with integration and unit tests
+- **Containerization**: Docker Compose for local development
+- **Validation**: Zod schemas for runtime type safety
+- **Logging**: Structured logging with contextual metadata
+- **Metrics**: Built-in metric collection and tracking
 
-## Architecture
+## 📊 Domain Model
 
-### Domain Models
+The platform is built around a rich domain model with 12+ entities:
 
-#### JournalEntry
-Core model for journal entries:
-- `id`: Unique identifier
-- `memberId`: User/member identifier
-- `communityId`: Community/organization identifier
-- `date`: Entry date
-- `entryType`: GRATITUDE | REFLECTION | OTHER
-- `contentMarkdown`: Entry content in markdown format
-- `createdAt`, `updatedAt`: Timestamps
+### Core Entities
+- **JournalEntry**: Main content entity with markdown, mood, privacy settings
+- **JournalTemplate**: Reusable entry structures with prompts and sections
+- **ReflectionSummary**: AI-generated insights with themes and sentiment
 
-#### JournalPromptConfig
-AI prompt configurations per community:
-- `id`: Unique identifier
-- `communityId`: Community identifier
-- `entryType`: Entry type for prompts
-- `promptsJson`: JSON array of writing prompts
-- `createdAt`, `updatedAt`: Timestamps
+### Goal & Tracking
+- **JournalGoal**: Personal objectives with progress tracking
+- **JournalStreak**: Consecutive day tracking with milestones
+- **MoodEntry**: Detailed emotion tracking linked to entries
 
-#### ReflectionSummary
-AI-generated summaries:
-- `id`: Unique identifier
+### Organization & Discovery
+- **Tag**: Flexible categorization system
+- **EntryTag**: Many-to-many tagging relationships
+- **EntryAttachment**: Media support (images, audio, links)
+
+### Intelligence
+- **JournalInsight**: System-generated personalized insights
+- **JournalPromptConfig**: Community-specific writing prompts
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed architecture documentation.
 - `entryId`: Associated journal entry
 - `aiSummaryMarkdown`: AI-generated summary
 - `themesJson`: Extracted themes as JSON array
